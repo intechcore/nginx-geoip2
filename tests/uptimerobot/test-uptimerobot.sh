@@ -105,11 +105,11 @@ RENDER_OUT=$(in_image '
     /usr/local/bin/update-uptimerobot.sh && \
     cat /tmp/ur/uptimerobot.map.conf
 ' 2>&1) || RENDER_OUT=""
-if echo "$RENDER_OUT" | grep -q '^geo \$is_uptimerobot {$' \
-        && echo "$RENDER_OUT" | grep -q '^  default 0;$' \
-        && echo "$RENDER_OUT" | grep -q '^  216.144.250.150 1;$' \
-        && echo "$RENDER_OUT" | grep -q '^  2001:db8::1 1;$' \
-        && echo "$RENDER_OUT" | grep -q '^  2001:db8::/32 1;$'; then
+if grep -q '^geo \$is_uptimerobot {$' <<< "$RENDER_OUT" \
+        && grep -q '^  default 0;$' <<< "$RENDER_OUT" \
+        && grep -q '^  216.144.250.150 1;$' <<< "$RENDER_OUT" \
+        && grep -q '^  2001:db8::1 1;$' <<< "$RENDER_OUT" \
+        && grep -q '^  2001:db8::/32 1;$' <<< "$RENDER_OUT"; then
     pass "Rendered geo block contains expected entries"
 else
     fail "Rendered output missing expected entries:"
@@ -141,7 +141,7 @@ IDEMPOTENT_OUT=$(in_image '
     H2=$(sha256sum /tmp/ur/uptimerobot.map.conf | awk "{print \$1}")
     [ "$H1" = "$H2" ] && echo MATCH
 ' 2>&1) || IDEMPOTENT_OUT=""
-if echo "$IDEMPOTENT_OUT" | grep -q '^MATCH$'; then
+if grep -q '^MATCH$' <<< "$IDEMPOTENT_OUT"; then
     pass "Second run produces byte-identical output"
 else
     fail "Hashes differ between runs: $IDEMPOTENT_OUT"
@@ -157,7 +157,7 @@ CHANGE_OUT=$(in_image '
     H2=$(sha256sum /tmp/ur/uptimerobot.map.conf | awk "{print \$1}")
     [ "$H1" != "$H2" ] && grep -q "^  69.162.124.228 1;$" /tmp/ur/uptimerobot.map.conf && echo CHANGED
 ' 2>&1) || CHANGE_OUT=""
-if echo "$CHANGE_OUT" | grep -q '^CHANGED$'; then
+if grep -q '^CHANGED$' <<< "$CHANGE_OUT"; then
     pass "Second fixture produces a different rendered file"
 else
     fail "File did not change as expected: $CHANGE_OUT"
@@ -176,8 +176,8 @@ FAIL_OPEN_OUT=$(in_image '
     H2=$(sha256sum /tmp/ur/uptimerobot.map.conf | awk "{print \$1}")
     [ "$H1" = "$H2" ] && echo PRESERVED
 ' 2>&1) || FAIL_OPEN_OUT=""
-if echo "$FAIL_OPEN_OUT" | grep -q '^PRESERVED$' \
-        && ! echo "$FAIL_OPEN_OUT" | grep -q '^UNEXPECTED_OK$'; then
+if grep -q '^PRESERVED$' <<< "$FAIL_OPEN_OUT" \
+        && ! grep -q '^UNEXPECTED_OK$' <<< "$FAIL_OPEN_OUT"; then
     pass "Previous file preserved when upstream returns garbage"
 else
     fail "Fail-open behaviour incorrect: $FAIL_OPEN_OUT"
@@ -301,9 +301,9 @@ DL_FAIL_OUT=$(in_image '
     H2=$(sha256sum /tmp/ur/uptimerobot.map.conf | awk "{print \$1}")
     [ "$H1" = "$H2" ] && echo PRESERVED
 ' 2>&1) || DL_FAIL_OUT=""
-if echo "$DL_FAIL_OUT" | grep -q '^PRESERVED$' \
-        && echo "$DL_FAIL_OUT" | grep -qF "ERROR: Download failed" \
-        && echo "$DL_FAIL_OUT" | grep -qF "[UptimeRobot] Update failed, will retry on next cron fire"; then
+if grep -q '^PRESERVED$' <<< "$DL_FAIL_OUT" \
+        && grep -qF "ERROR: Download failed" <<< "$DL_FAIL_OUT" \
+        && grep -qF "[UptimeRobot] Update failed, will retry on next cron fire" <<< "$DL_FAIL_OUT"; then
     pass "Download error logged, file preserved, wrapper reports the failure"
 else
     fail "Download failure not handled: $DL_FAIL_OUT"
@@ -322,9 +322,9 @@ TINY_OUT=$(in_image '
     H2=$(sha256sum /tmp/ur/uptimerobot.map.conf | awk "{print \$1}")
     [ "$H1" = "$H2" ] && echo PRESERVED
 ' 2>&1) || TINY_OUT=""
-if echo "$TINY_OUT" | grep -q '^PRESERVED$' \
-        && ! echo "$TINY_OUT" | grep -q '^UNEXPECTED_OK$' \
-        && echo "$TINY_OUT" | grep -qF "ERROR: Response too small (8 bytes)"; then
+if grep -q '^PRESERVED$' <<< "$TINY_OUT" \
+        && ! grep -q '^UNEXPECTED_OK$' <<< "$TINY_OUT" \
+        && grep -qF "ERROR: Response too small (8 bytes)" <<< "$TINY_OUT"; then
     pass "Short response rejected, previous file preserved"
 else
     fail "Short response not rejected: $TINY_OUT"
@@ -345,10 +345,10 @@ NT_OUT=$(in_image '
     kill -0 "$(cat /tmp/master.pid)" && echo NOT_SIGNALLED
     grep -qF "216.144.250.150 1;" /tmp/ur/uptimerobot.map.conf && echo RENDERED
 ' 2>&1) || NT_OUT=""
-if echo "$NT_OUT" | grep -q '^NOT_SIGNALLED$' \
-        && echo "$NT_OUT" | grep -q '^RENDERED$' \
-        && ! echo "$NT_OUT" | grep -q '^UNEXPECTED_OK$' \
-        && echo "$NT_OUT" | grep -qF "ERROR: nginx -t failed after render. Not reloading."; then
+if grep -q '^NOT_SIGNALLED$' <<< "$NT_OUT" \
+        && grep -q '^RENDERED$' <<< "$NT_OUT" \
+        && ! grep -q '^UNEXPECTED_OK$' <<< "$NT_OUT" \
+        && grep -qF "ERROR: nginx -t failed after render. Not reloading." <<< "$NT_OUT"; then
     pass "nginx -t failure reported, no reload signalled"
 else
     fail "nginx -t failure not handled: $NT_OUT"

@@ -117,7 +117,7 @@ fi
 # --- Test 3: supercronic binary + version ---
 echo "[3/$TOTAL] supercronic binary present and reports a version"
 SUPERCRONIC_OUT=$(in_image '/usr/local/bin/supercronic -version 2>&1' || true)
-if echo "$SUPERCRONIC_OUT" | grep -qE '^v[0-9]+\.[0-9]+\.[0-9]+'; then
+if grep -qE '^v[0-9]+\.[0-9]+\.[0-9]+' <<< "$SUPERCRONIC_OUT"; then
     pass "supercronic reports version: $SUPERCRONIC_OUT"
 else
     fail "supercronic missing or no version: $SUPERCRONIC_OUT"
@@ -144,7 +144,7 @@ echo "[6/$TOTAL] Template contains expected envsubst placeholders"
 TPL=$(in_image 'cat /usr/local/share/nginx-geoip/logrotate.tpl' || true)
 MISSING=""
 for var in LOGROTATE_PATTERN LOGROTATE_FREQUENCY LOGROTATE_KEEP LOGROTATE_MAXAGE LOGROTATE_MAXSIZE_LINE LOGROTATE_COMPRESS_BLOCK; do
-    if ! echo "$TPL" | grep -qF "\${$var}"; then
+    if ! grep -qF "\${$var}" <<< "$TPL"; then
         MISSING="$MISSING \${$var}"
     fi
 done
@@ -163,7 +163,7 @@ echo "[7/$TOTAL] Render with defaults produces expected directives"
 DEFAULT_OUT=$(render)
 OK=true
 for line in 'daily' 'rotate 14' 'maxage 30' 'compress' 'delaycompress' 'sharedscripts' 'nginx -s reopen'; do
-    if ! echo "$DEFAULT_OUT" | grep -qF "$line"; then
+    if ! grep -qF "$line" <<< "$DEFAULT_OUT"; then
         OK=false
         fail "Default render missing: $line"
     fi
@@ -175,9 +175,9 @@ fi
 # --- Test 8: LOGROTATE_COMPRESS=false omits compress lines ---
 echo "[8/$TOTAL] LOGROTATE_COMPRESS=false omits compress/delaycompress"
 NO_COMPRESS=$(render '/var/log/nginx/*.log' daily 14 30 false)
-if echo "$NO_COMPRESS" | grep -qE '^[[:space:]]*compress$'; then
+if grep -qE '^[[:space:]]*compress$' <<< "$NO_COMPRESS"; then
     fail "compress line present when LOGROTATE_COMPRESS=false"
-elif echo "$NO_COMPRESS" | grep -qE '^[[:space:]]*delaycompress$'; then
+elif grep -qE '^[[:space:]]*delaycompress$' <<< "$NO_COMPRESS"; then
     fail "delaycompress line present when LOGROTATE_COMPRESS=false"
 else
     pass "No compress/delaycompress lines when COMPRESS=false"
@@ -187,10 +187,10 @@ fi
 echo "[9/$TOTAL] Custom LOGROTATE_KEEP/MAXAGE/PATTERN values are substituted"
 CUSTOM=$(render '/var/log/nginx/access*.log' weekly 7 90 true)
 OK=true
-echo "$CUSTOM" | grep -qF '/var/log/nginx/access*.log {' || { OK=false; fail "custom pattern not substituted"; }
-echo "$CUSTOM" | grep -qE '^[[:space:]]*weekly$' || { OK=false; fail "frequency=weekly not substituted"; }
-echo "$CUSTOM" | grep -qE '^[[:space:]]*rotate 7$' || { OK=false; fail "rotate 7 not substituted"; }
-echo "$CUSTOM" | grep -qE '^[[:space:]]*maxage 90$' || { OK=false; fail "maxage 90 not substituted"; }
+grep -qF '/var/log/nginx/access*.log {' <<< "$CUSTOM" || { OK=false; fail "custom pattern not substituted"; }
+grep -qE '^[[:space:]]*weekly$' <<< "$CUSTOM" || { OK=false; fail "frequency=weekly not substituted"; }
+grep -qE '^[[:space:]]*rotate 7$' <<< "$CUSTOM" || { OK=false; fail "rotate 7 not substituted"; }
+grep -qE '^[[:space:]]*maxage 90$' <<< "$CUSTOM" || { OK=false; fail "maxage 90 not substituted"; }
 $OK && pass "Pattern, weekly, rotate 7, maxage 90 all reflected in render"
 
 # --- Test 10: Rendered config parses with logrotate -d ---
@@ -207,8 +207,8 @@ LR_OUT=$(in_image "
         < /usr/local/share/nginx-geoip/logrotate.tpl > /tmp/c
     /usr/sbin/logrotate -d -s /tmp/state /tmp/c 2>&1
 " || true)
-if echo "$LR_OUT" | grep -q 'rotating pattern: /var/log/nginx/\*\.log after 1 days'; then
-    if echo "$LR_OUT" | grep -q 'old logs are removed after 30 days'; then
+if grep -q 'rotating pattern: /var/log/nginx/\*\.log after 1 days' <<< "$LR_OUT"; then
+    if grep -q 'old logs are removed after 30 days' <<< "$LR_OUT"; then
         pass "logrotate -d confirms daily + 14 rotations + maxage 30 + compress"
     else
         fail "logrotate -d output missing maxage 30 confirmation: $LR_OUT"
@@ -223,7 +223,7 @@ SC_OUT=$(in_image "
     echo '30 0 * * * /usr/sbin/logrotate -s /var/log/nginx/.logrotate-state /tmp/nginx-logrotate.conf' > /tmp/ct
     /usr/local/bin/supercronic -test /tmp/ct 2>&1
 " || true)
-if echo "$SC_OUT" | grep -q 'crontab is valid'; then
+if grep -q 'crontab is valid' <<< "$SC_OUT"; then
     pass "supercronic accepts the generated crontab"
 else
     fail "supercronic did not accept crontab: $SC_OUT"
@@ -238,7 +238,7 @@ for cron in "${CUSTOM_CRONS[@]}"; do
         echo '$cron /usr/sbin/logrotate -s /var/log/nginx/.logrotate-state /tmp/c' > /tmp/ct
         /usr/local/bin/supercronic -test /tmp/ct 2>&1
     " || true)
-    if ! echo "$OUT" | grep -q 'crontab is valid'; then
+    if ! grep -q 'crontab is valid' <<< "$OUT"; then
         OK=false
         fail "supercronic rejected '$cron': $OUT"
     fi
@@ -250,13 +250,13 @@ echo "[13/$TOTAL] LOGROTATE_MAXSIZE rendering"
 MAXSIZE_OK=true
 # Empty (default): no maxsize line should appear
 DEFAULT_RENDER=$(render)
-if echo "$DEFAULT_RENDER" | grep -qE '^[[:space:]]*maxsize '; then
+if grep -qE '^[[:space:]]*maxsize ' <<< "$DEFAULT_RENDER"; then
     MAXSIZE_OK=false
     fail "Default render unexpectedly contains a maxsize directive"
 fi
 # Custom value: maxsize line with the value appears
 MAXSIZE_RENDER=$(render '/var/log/nginx/*.log' daily 14 30 true 100M)
-if ! echo "$MAXSIZE_RENDER" | grep -qE '^[[:space:]]*maxsize 100M$'; then
+if ! grep -qE '^[[:space:]]*maxsize 100M$' <<< "$MAXSIZE_RENDER"; then
     MAXSIZE_OK=false
     fail "Render with LOGROTATE_MAXSIZE=100M missing 'maxsize 100M' line"
 fi
@@ -470,11 +470,11 @@ if [[ "$(count_procs_by_comm "$DIS_C" supercronic)" = "0" ]]; then
 fi
 # crontab must contain only the GeoIP job, not the logrotate job
 CT=$(docker exec "$DIS_C" cat /tmp/nginx-crontab 2>/dev/null)
-if echo "$CT" | grep -qF logrotate-cron.sh; then
+if grep -qF logrotate-cron.sh <<< "$CT"; then
     DIS_OK=false
     fail "Crontab contains a logrotate entry despite LOGROTATE_ENABLED=false: $CT"
 fi
-if ! echo "$CT" | grep -qF geoip-cron.sh; then
+if ! grep -qF geoip-cron.sh <<< "$CT"; then
     DIS_OK=false
     fail "Crontab missing GeoIP entry (should always be present): $CT"
 fi
@@ -709,12 +709,12 @@ fi
 CF_CONF=$(docker exec "$CF_C" cat /tmp/nginx-logrotate.conf 2>/dev/null || true)
 for line in '^/var/log/nginx/access\*\.log \{$' '^[[:space:]]*weekly$' '^[[:space:]]*rotate 7$' \
         '^[[:space:]]*maxage 90$' '^[[:space:]]*maxsize 100M$'; do
-    if ! echo "$CF_CONF" | grep -qE "$line"; then
+    if ! grep -qE "$line" <<< "$CF_CONF"; then
         CF_OK=false
         fail "Rendered config does not match '$line'"
     fi
 done
-if echo "$CF_CONF" | grep -qE '^[[:space:]]*(delay)?compress$'; then
+if grep -qE '^[[:space:]]*(delay)?compress$' <<< "$CF_CONF"; then
     CF_OK=false
     fail "Rendered config compresses despite LOGROTATE_COMPRESS=false"
 fi
@@ -758,9 +758,9 @@ $GD_OK && pass "Database in GEOIP_DIR used, empty GEOIP_DIR fails with exit code
 # so supercronic keeps the schedule.
 echo "[27/$TOTAL] logrotate-cron.sh reports a failed rotation"
 LF_OUT=$(in_image '/usr/local/bin/logrotate-cron.sh && echo EXIT_OK' 2>&1) || LF_OUT=""
-if echo "$LF_OUT" | grep -qF "[LogRotate] Running scheduled rotation..." \
-        && echo "$LF_OUT" | grep -qF "[LogRotate] Rotation failed" \
-        && echo "$LF_OUT" | grep -q '^EXIT_OK$'; then
+if grep -qF "[LogRotate] Running scheduled rotation..." <<< "$LF_OUT" \
+        && grep -qF "[LogRotate] Rotation failed" <<< "$LF_OUT" \
+        && grep -q '^EXIT_OK$' <<< "$LF_OUT"; then
     pass "Failure logged, wrapper exits 0"
 else
     fail "Wrapper did not report the failed rotation: $LF_OUT"
@@ -829,7 +829,7 @@ if grep -qE '[0-9]{4}/[0-9]{2}/[0-9]{2} [0-9]{2}:[0-9]{2}:[0-9]{2}' <<< "$DE_LIN
     DE_OK=false
     fail "error_log line still carries the nginx timestamp: '$DE_LINE'"
 fi
-if docker logs "$DE_C" 2> /dev/null | grep -F "$PROBE" | grep -qF '[error]'; then
+if grep -qF '[error]' < <(docker logs "$DE_C" 2> /dev/null | grep -F "$PROBE"); then
     DE_OK=false
     fail "error_log line went to stdout instead of stderr"
 fi
@@ -859,7 +859,7 @@ if [[ "$FE_EXIT" = "0" ]] || [[ "$FE_EXIT" = "?" ]]; then
     FE_OK=false
     fail "Container exited with code $FE_EXIT (expected non-zero)"
 fi
-if ! docker logs "$FE_C" 2>&1 | grep -qF 'unknown directive "this_is_not_a_directive"'; then
+if ! grep -qF 'unknown directive "this_is_not_a_directive"' < <(docker logs "$FE_C" 2>&1); then
     FE_OK=false
     fail "The configuration error is missing from the logs"
 fi

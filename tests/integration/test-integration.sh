@@ -167,7 +167,7 @@ fi
 # --- Test 19: HEALTHCHECK_PATH sets the path the healthcheck asks ---
 echo "[19/$TOTAL] HEALTHCHECK_PATH sets the path"
 if docker exec -e HEALTHCHECK_PATH=/healthz-contract nginx-integration-test container-healthcheck > /dev/null 2>&1 \
-        && docker logs nginx-integration-test 2>&1 | grep -q "GET /healthz-contract"; then
+        && grep -q "GET /healthz-contract" < <(docker logs nginx-integration-test 2>&1); then
     pass "the healthcheck asked /healthz-contract"
 else
     fail "no request for /healthz-contract in the nginx log"
@@ -189,7 +189,7 @@ echo "[4/$TOTAL] HTTP to HTTPS redirect"
 HTTP_CODE=$(curl -s -o /dev/null -w "%{http_code}" --connect-timeout 5 "$BASE_HTTP/")
 if [[ "$HTTP_CODE" = "301" ]]; then
     LOCATION=$(curl -sI --connect-timeout 5 "$BASE_HTTP/" 2>&1 | grep -i "^location:" | tr -d '\r')
-    if echo "$LOCATION" | grep -qi "https://"; then
+    if grep -qi "https://" <<< "$LOCATION"; then
         pass "HTTP returns 301 redirect to HTTPS"
     else
         fail "HTTP returns 301 but Location does not point to HTTPS: $LOCATION"
@@ -203,7 +203,7 @@ echo "[5/$TOTAL] Security headers present"
 HEADERS=$(curl -sI --insecure --connect-timeout 5 -H "Host: app.test.example.com" "$BASE_HTTPS/" 2>&1)
 ALL_HEADERS=true
 for header in "strict-transport-security" "x-content-type-options" "x-frame-options"; do
-    if echo "$HEADERS" | grep -qi "^${header}:"; then
+    if grep -qi "^${header}:" <<< "$HEADERS"; then
         : # ok
     else
         ALL_HEADERS=false
@@ -217,14 +217,14 @@ fi
 # --- Test 6: Reverse proxy forwards to backend ---
 echo "[6/$TOTAL] Reverse proxy forwards requests to backend"
 RESPONSE=$(kurl -H "Host: app.test.example.com" -H "X-Test-IP: 10.0.0.5" "$BASE_HTTPS/" 2>&1) || RESPONSE=""
-if echo "$RESPONSE" | grep -q '"method"'; then
+if grep -q '"method"' <<< "$RESPONSE"; then
     # Check forwarded headers
     HAS_REAL_IP=false
     HAS_FORWARDED=false
     HAS_PROTO=false
-    if echo "$RESPONSE" | grep -qi '"X-Real-IP"'; then HAS_REAL_IP=true; fi
-    if echo "$RESPONSE" | grep -qi '"X-Forwarded-For"'; then HAS_FORWARDED=true; fi
-    if echo "$RESPONSE" | grep -qi '"X-Forwarded-Proto"'; then HAS_PROTO=true; fi
+    if grep -qi '"X-Real-IP"' <<< "$RESPONSE"; then HAS_REAL_IP=true; fi
+    if grep -qi '"X-Forwarded-For"' <<< "$RESPONSE"; then HAS_FORWARDED=true; fi
+    if grep -qi '"X-Forwarded-Proto"' <<< "$RESPONSE"; then HAS_PROTO=true; fi
 
     if $HAS_REAL_IP && $HAS_FORWARDED && $HAS_PROTO; then
         pass "Proxy forwards X-Real-IP, X-Forwarded-For, X-Forwarded-Proto"
@@ -238,8 +238,8 @@ fi
 # --- Test 7: Debug endpoint returns JSON ---
 echo "[7/$TOTAL] Debug endpoint returns JSON"
 DEBUG_RESPONSE=$(kurl -H "Host: app.test.example.com" -H "X-Test-IP: 10.0.0.5" "$BASE_HTTPS/debug" 2>&1) || DEBUG_RESPONSE=""
-if echo "$DEBUG_RESPONSE" | grep -q '"ip"'; then
-    if echo "$DEBUG_RESPONSE" | grep -q '"access_allowed"'; then
+if grep -q '"ip"' <<< "$DEBUG_RESPONSE"; then
+    if grep -q '"access_allowed"' <<< "$DEBUG_RESPONSE"; then
         pass "Debug endpoint returns JSON with access control variables"
     else
         fail "Debug endpoint missing access_allowed field"
@@ -250,7 +250,7 @@ fi
 
 # --- Test 8: Private network detection ---
 echo "[8/$TOTAL] Private network detection"
-if echo "$DEBUG_RESPONSE" | grep -q '"lan": "1"'; then
+if grep -q '"lan": "1"' <<< "$DEBUG_RESPONSE"; then
     pass "Docker network detected as private network (lan=1)"
 else
     # From Docker, we're on 172.x.x.x which should match private_networks
@@ -366,7 +366,7 @@ fi
 # --- Test 16: GeoIP module loaded, nginx config valid ---
 echo "[16/$TOTAL] GeoIP module loaded and nginx config valid"
 CONFIG_TEST=$(docker exec nginx-integration-test nginx -t 2>&1) || CONFIG_TEST=""
-if echo "$CONFIG_TEST" | grep -q "syntax is ok"; then
+if grep -q "syntax is ok" <<< "$CONFIG_TEST"; then
     pass "nginx -t passes (config valid, GeoIP module loaded)"
 else
     fail "nginx -t failed: $CONFIG_TEST"
