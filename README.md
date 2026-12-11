@@ -325,11 +325,12 @@ gh attestation verify oci://ghcr.io/intechcore/nginx-geoip2@sha256:<platform dig
 
 Every input change on `main` releases by itself. Docker Hub rebuilds `nginx:<version>-trixie` under the same tag, for example for Debian security fixes. Renovate then updates the pinned digest in `nginx-branches.env`, and CI tests the new base. A new nginx version or module build arrives the same way.
 
-The `Rebuild` workflow checks the published image of each branch. It runs every Monday at 05:00 UTC, and on each push to `main` that changes `Dockerfile`, `nginx-branches.env` or `scripts/`. It releases the next build (`1.31.6-1` → `1.31.6-2`, the first build of a new nginx version gets `-1`) in these cases:
+The `Rebuild` workflow checks the published image of each branch. It runs every night at 02:00 UTC, and on each push to `main` that changes `Dockerfile`, `nginx-branches.env` or `scripts/`. It releases the next build (`1.31.6-1` → `1.31.6-2`, the first build of a new nginx version gets `-1`) in these cases:
 
 - `nginx-branches.env` pins a newer nginx than the image with the branch tag. A merged Renovate update of the nginx version releases without a manual step.
 - The base image digest pinned in `nginx-branches.env` differs from the `org.opencontainers.image.base.digest` label of the published image. Renovate updated the digest.
 - Trivy finds fixable CRITICAL or HIGH vulnerabilities in Debian packages of the published image. A binary copied or downloaded in changes only with a new pinned version, which Renovate brings as an input change.
+- apt has a newer version of a Debian package of what runs: the libraries of nginx with the GeoIP2 module, curl for the database updates and logrotate, such as `libssl3t64` or `libmaxminddb0`. Debian also ships fixes without a CVE that Trivy rates. The other nginx modules count only when a config loads them, so they are not checked. `.github/scripts/runtime-package-updates.sh` lists the packages.
 - The GeoIP2 module in `nginx-branches.env` differs from the `io.intechcore.geoip2-module` label of the published image. Renovate bumped the module build, for example with a fix.
 - `Dockerfile` or a file in `scripts/` changed since the commit in the `org.opencontainers.image.revision` label of the published image. The ARG defaults of the Dockerfile repeat the mainline pins and do not count.
 

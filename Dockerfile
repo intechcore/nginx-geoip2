@@ -36,9 +36,11 @@ COPY --from=geoip2 /ngx_http_geoip2_module.so /usr/lib/nginx/modules/
 # libapparmor1 and adduser — about 40 MiB of init system this image never runs,
 # because supercronic invokes logrotate directly. Naming anacron satisfies the
 # same dependency with 3 packages instead of 9. Nothing schedules anacron here.
+# full-upgrade also takes updates that need a new dependency. The rebuild
+# checks with the same plan, so a release always installs what it reported.
 # hadolint ignore=DL3008
 RUN apt-get update && \
-    apt-get upgrade -y && \
+    apt-get full-upgrade -y && \
     apt-get install -y --no-install-recommends \
         libmaxminddb0 \
         curl \

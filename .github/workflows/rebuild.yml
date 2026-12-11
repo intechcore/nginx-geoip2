@@ -3,12 +3,12 @@ name: Rebuild
 # Checks the published image of each nginx branch and releases a new build
 # where an input of the image changed: the nginx version, the base image, its
 # packages, the GeoIP2 module or the files that go into the image. The checks
-# are in rebuild-branch.yml. They run once a week, and on every push to main
+# are in rebuild-branch.yml. They run every night, and on every push to main
 # that changes an input, so a merged Renovate update releases by itself.
 
 on:
   schedule:
-    - cron: '0 5 * * 1'
+    - cron: '0 2 * * *'
   push:
     branches: [main]
     # The inputs of the image, and the check itself. Keep this list in sync
@@ -19,6 +19,7 @@ on:
       - 'scripts/**'
       - .github/workflows/rebuild.yml
       - .github/workflows/rebuild-branch.yml
+      - .github/scripts/runtime-package-updates.sh
   workflow_dispatch:
 
 permissions:

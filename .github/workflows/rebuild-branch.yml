@@ -10,11 +10,15 @@ name: Rebuild branch
 #     nginx:<version>-trixie under the same tag)
 #   - Trivy finds fixable CRITICAL or HIGH vulnerabilities in Debian packages
 #     of the published image
+#   - apt has a newer version of a Debian package of what runs: the libraries
+#     of nginx with the GeoIP2 module, curl and logrotate. Debian also ships
+#     fixes without a CVE that Trivy rates. See
+#     .github/scripts/runtime-package-updates.sh.
 #   - the GeoIP2 module in nginx-branches.env differs from the one in the image
 #     (Renovate bumped the module build for the same nginx version)
 #   - a file that goes into the image changed since the commit the image was
 #     built from (org.opencontainers.image.revision)
-# Called by rebuild.yml for each branch, weekly and on a push to main.
+# Called by rebuild.yml for each branch, nightly and on a push to main.
 
 on:
   workflow_call:
@@ -112,6 +116,17 @@ jobs:
             echo "revision=$(label org.opencontainers.image.revision)"
           } >> "$GITHUB_OUTPUT"
 
+      # As root, since apt needs it. The script prints one line per package.
+      - name: Check runtime package updates
+        id: packages
+        if: steps.tags.outputs.exists == 'true'
+        env:
+          IMAGE: ${{ steps.published.outputs.image }}
+        run: |
+          updates=$(docker run --rm --user 0 --entrypoint "" \
+            -v "$PWD/.github/scripts:/scripts:ro" "$IMAGE" /scripts/runtime-package-updates.sh)
+          echo "updates=$(echo "$updates" | paste -sd, - | sed 's/,/, /g')" >> "$GITHUB_OUTPUT"
+
       - name: Scan published image
         if: steps.tags.outputs.exists == 'true'
         uses: aquasecurity/trivy-action@ed142fd0673e97e23eac54620cfb913e5ce36c25 # v0.36.0
@@ -134,6 +149,7 @@ jobs:
           MODULE_BUILT: ${{ steps.published.outputs.module }}
           MODULE_WANTED: ${{ steps.branch.outputs.module }}
           REVISION: ${{ steps.published.outputs.revision }}
+          UPDATES: ${{ steps.packages.outputs.updates }}
           # The files that go into the image. nginx-branches.env is not here:
           # the version, base digest and module checks above cover it per
           # branch. Keep the list in sync with the push paths in rebuild.yml.
@@ -186,6 +202,9 @@ jobs:
             if [ "$fixable" -gt 0 ]; then
               reasons+=("Fixes ${fixable} CRITICAL/HIGH vulnerabilities in Debian packages found by Trivy: ${findings}.")
             fi
+            if [ -n "$UPDATES" ]; then
+              reasons+=("Debian updated packages of the running image: ${UPDATES}.")
+            fi
             # INPUTS is a list of paths, split on purpose.
             # shellcheck disable=SC2086
             if [ -z "$REVISION" ] || ! git cat-file -e "${REVISION}^{commit}" 2>/dev/null; then
@@ -199,7 +218,7 @@ jobs:
           fi
 
           if [ ${#reasons[@]} -eq 0 ]; then
-            no_rebuild "nginx version, base image, module and image inputs unchanged, no fixable findings."
+            no_rebuild "nginx version, base image, module, image inputs and runtime packages unchanged, no fixable findings."
           fi
           reason=$(printf '%s ' "${reasons[@]}")
           {
