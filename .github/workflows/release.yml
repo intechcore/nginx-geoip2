@@ -252,20 +252,16 @@ jobs:
           } >> "$GITHUB_OUTPUT"
           echo "Selected version: ${VERSION}-${SUFFIX}"
 
-      # latest follows mainline, as the nginx image does.
+      # Only the exact tag first. The moving tags follow after the signing,
+      # so a failed signing never leaves them on an unsigned image.
       - name: Create the multi-arch image
         id: index
         env:
           IMAGE: ${{ env.REGISTRY }}/${{ env.IMAGE_NAME }}
           TAG: ${{ steps.version.outputs.image_tag }}
-          VERSION: ${{ steps.version.outputs.version }}
         run: |
-          # shellcheck disable=SC2046 # the conditional tag is empty or two words
           docker buildx imagetools create \
             -t "${IMAGE}:${TAG}" \
-            -t "${IMAGE}:${VERSION}" \
-            -t "${IMAGE}:${BRANCH}" \
-            $([ "$BRANCH" = mainline ] && echo -t "${IMAGE}:latest") \
             "${IMAGE}@$(cat builds/build-amd64/digest)" \
             "${IMAGE}@$(cat builds/build-arm64/digest)"
           docker buildx imagetools inspect "${IMAGE}:${TAG}"
@@ -281,6 +277,32 @@ jobs:
           subject-name: ${{ env.REGISTRY }}/${{ env.IMAGE_NAME }}
           subject-digest: ${{ steps.index.outputs.digest }}
           push-to-registry: true
+
+      # Copies the signed index as it is, so the moving tags name the same
+      # digest. The check fails the release if they do not. latest follows
+      # mainline, as the nginx image does.
+      - name: Move the version, branch and latest tags
+        env:
+          IMAGE: ${{ env.REGISTRY }}/${{ env.IMAGE_NAME }}
+          VERSION: ${{ steps.version.outputs.version }}
+          DIGEST: ${{ steps.index.outputs.digest }}
+        run: |
+          tags=("$VERSION" "$BRANCH")
+          if [ "$BRANCH" = mainline ]; then
+            tags+=(latest)
+          fi
+          args=()
+          for tag in "${tags[@]}"; do
+            args+=(-t "${IMAGE}:${tag}")
+          done
+          docker buildx imagetools create "${args[@]}" "${IMAGE}@${DIGEST}"
+          for tag in "${tags[@]}"; do
+            moved=$(docker buildx imagetools inspect "${IMAGE}:${tag}" --format '{{json .Manifest}}' | jq -r .digest)
+            if [ "$moved" != "$DIGEST" ]; then
+              echo "::error::${IMAGE}:${tag} names ${moved}, not the signed ${DIGEST}"
+              exit 1
+            fi
+          done
 
       # gh creates the tag through the API, so the checkout keeps no
       # credentials. The notes summarize the release from the rebuild reason

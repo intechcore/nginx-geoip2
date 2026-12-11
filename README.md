@@ -292,7 +292,8 @@ the same PR.
 Releases are automatic, see [Automatic Releases](#automatic-releases). To release by hand, run
 the **Release** workflow (`workflow_dispatch`) and choose the branch. It builds and tests
 the image on amd64 and arm64, each on its own job, pushes exactly the tested images, and joins
-them into one multi-arch image with the tags of that branch. `<n>` counts the
+them into one multi-arch image under `<nginx>-<n>`. It signs that image, then moves the other
+tags of the branch to it. `<n>` counts the
 builds for one nginx version. The GitHub release of a mainline build is marked as latest.
 
 The release notes are written for people, not copied from the git log. They start with the
