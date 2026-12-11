@@ -49,7 +49,7 @@ sonar-project.properties            # SonarCloud project and coverage report pat
 .github/workflows/
   ci.yml                            # CI: lint (shellcheck, hadolint, actionlint, zizmor, contract, trivy config), tests per branch and arch, sonar (coverage, mainline), Trivy
   release.yml                       # Release of one branch, workflow_dispatch or called by rebuild
-  rebuild.yml                       # Weekly and on input change: calls rebuild-branch.yml for mainline and stable
+  rebuild.yml                       # Nightly and on input change: calls rebuild-branch.yml for mainline and stable
   rebuild-branch.yml                # Release check of one branch: nginx version, base image, Trivy, module, inputs
   zizmor.yml (in .github/)          # zizmor settings
 .github/actions/trivy-report/      # Trivy summary, tracking issue, CRITICAL gate; identical in the three image repos
@@ -62,7 +62,7 @@ The module is not compiled here. `intechcore/ngx_http_geoip2_module` builds and 
 
 Two nginx branches, mainline (odd minor) and stable (even minor). `nginx-branches.env` holds the nginx image (`nginx:<version>-trixie@sha256:<index digest>`) and the module of each; `.github/scripts/branch-versions.sh` reads it for the workflows, the Makefile includes it. The nginx version comes from the image tag, the Dockerfile derives it from `NGINX_IMAGE` too. The Dockerfile ARG defaults are the mainline values, full references with digest, so Scorecard sees the pin.
 
-Renovate updates the image tag, the image digest and the module, one PR per branch; `allowedVersions` keeps each branch on its minor parity. `branch-versions.sh` fails when the nginx version of the image and of the module tag differ, and the lint job runs it for both branches. So a PR that moves nginx stays red until the fork published the module and Renovate added it to the same PR. The weekly rebuild compares the `org.opencontainers.image.base.digest` label with the pinned digest, not with the upstream tag.
+Renovate updates the image tag, the image digest and the module, one PR per branch; `allowedVersions` keeps each branch on its minor parity. `branch-versions.sh` fails when the nginx version of the image and of the module tag differ, and the lint job runs it for both branches. So a PR that moves nginx stays red until the fork published the module and Renovate added it to the same PR. The nightly rebuild compares the `org.opencontainers.image.base.digest` label with the pinned digest, not with the upstream tag.
 
 ### Non-root Container
 Base image is `nginxinc/nginx-unprivileged`: runs as UID 101 (`nginx`). Listens on port 8080 (HTTP) instead of 80. The Dockerfile switches to `USER root` for `apt-get` and module installation, then back to `USER nginx`. The GeoIP directory is `chown`ed to `nginx:nginx` so the entrypoint can download databases.
@@ -128,11 +128,12 @@ make scan                         # build + trivy vulnerability scan
 The versions of both branches live in `nginx-branches.env`. `make build` passes them to the
 Dockerfile as `NGINX_IMAGE` and `GEOIP2_MODULE`.
 
-Release: automatic. The **Rebuild** workflow checks each branch every Monday and on a push to
+Release: automatic. The **Rebuild** workflow checks each branch every night and on a push to
 main that changes `Dockerfile`, `nginx-branches.env` or `scripts/`. It releases when the pinned
 nginx version is newer than the branch image, the base digest or the module differs from the
-image labels, an input file changed since the image revision, or Trivy finds fixable CRITICAL or
-HIGH in Debian packages. It never releases a lower nginx, and never starts a branch without any image. By hand:
+image labels, an input file changed since the image revision, Trivy finds fixable CRITICAL or
+HIGH in Debian packages, or apt has a newer Debian package of nginx, the GeoIP2 module, curl or
+logrotate (`.github/scripts/runtime-package-updates.sh`). It never releases a lower nginx, and never starts a branch without any image. By hand:
 the **Release** workflow (`workflow_dispatch`) with the branch as input. PRs and CI: build and
 test both branches, no push to the registry. See README.
 

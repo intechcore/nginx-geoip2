@@ -1,0 +1,4 @@
+Inst libmaxminddb0 [1.12.2-1] (1.12.2-1+deb13u1 Debian-Security:13/stable-security [amd64])
+Inst libtiff6 [4.7.0-3] (4.7.0-3+deb13u1 Debian-Security:13/stable-security [amd64])
+Inst gettext-base [0.23.1-2] (0.23.1-2+deb13u1 Debian:13.3/stable [amd64])
+Conf libmaxminddb0 (1.12.2-1+deb13u1 Debian-Security:13/stable-security [amd64])

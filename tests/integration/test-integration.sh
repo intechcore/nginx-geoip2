@@ -21,7 +21,7 @@ BASE_HTTP="http://localhost:${HTTP_PORT}"
 BASE_HTTPS="https://localhost:${HTTPS_PORT}"
 PASS=0
 FAIL=0
-TOTAL=20
+TOTAL=23
 
 # curl wrapper for HTTPS requests (insecure for self-signed certs)
 kurl() {
@@ -125,6 +125,51 @@ if HC_VERSION=$(docker run --rm --entrypoint "" "$IMAGE" container-healthcheck -
     pass "container-healthcheck $HC_VERSION"
 else
     fail "container-healthcheck does not run: $HC_VERSION"
+fi
+
+# --- Tests 21-23: the rebuild check of the runtime packages ---
+# .github/scripts/runtime-package-updates.sh runs in the image. A stub
+# apt-get stands in for the network, so the output is known.
+check_packages() {
+    docker run --rm --user 0 --entrypoint "" \
+        -v "$SCRIPT_DIR/../../.github/scripts:/scripts:ro" \
+        -v "$SCRIPT_DIR/fixtures/apt:/stub:ro" \
+        -e PATH=/stub:/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin \
+        "$@" "$IMAGE" /scripts/runtime-package-updates.sh
+}
+
+echo "[21/$TOTAL] Rebuild check watches the packages of what runs"
+PKG_ERR=$(mktemp)
+if OUT=$(check_packages -e APT_PLAN=plan-none 2>"$PKG_ERR"); then
+    WATCHED=" $(sed -n 's/^Packages of the running image: //p' "$PKG_ERR") "
+    MISSING=""
+    for pkg in nginx libmaxminddb0 libssl3t64 libpcre2-8-0 curl libcurl4t64 logrotate; do
+        [[ "$WATCHED" == *" $pkg "* ]] || MISSING="$MISSING $pkg"
+    done
+    EXTRA=$(echo "$WATCHED" | tr ' ' '\n' | grep -E '^(nginx-module-|libtiff6$|libgd3$|gettext-base$)' | paste -sd' ' - || true)
+    if [[ -z "$MISSING" && -z "$EXTRA" && -z "$OUT" ]]; then
+        pass "watches nginx, the GeoIP2 module, curl and logrotate, reports nothing without updates"
+    else
+        fail "missing:${MISSING:- none}, extra: ${EXTRA:-none}, output: ${OUT:-none}"
+    fi
+else
+    fail "the check failed: $(cat "$PKG_ERR")"
+fi
+rm -f "$PKG_ERR"
+
+echo "[22/$TOTAL] Rebuild check reports only upgrades of watched packages"
+OUT=$(check_packages -e APT_PLAN=plan-updates 2>/dev/null || echo "exit $?")
+if [[ "$OUT" = "libmaxminddb0 1.12.2-1 -> 1.12.2-1+deb13u1" ]]; then
+    pass "reports libmaxminddb0, skips libtiff6 of an unloaded module and gettext-base"
+else
+    fail "unexpected output: $OUT"
+fi
+
+echo "[23/$TOTAL] Rebuild check fails when apt cannot update"
+if check_packages -e APT_UPDATE_FAILS=1 > /dev/null 2>&1; then
+    fail "a failed apt-get update looked like no updates"
+else
+    pass "a failed apt-get update fails the check"
 fi
 
 # ============================================================

@@ -7,6 +7,8 @@ Image tags follow `vNGINX_VERSION-REVISION`. `REVISION` increments on image-leve
 ## [Unreleased]
 
 ### Added
+- The rebuild releases when apt has a newer version of a Debian package of what runs: the libraries of nginx with the GeoIP2 module, curl and logrotate. Before, such an update without a CRITICAL or HIGH CVE waited for the next nginx base image.
+- Tests of the rebuild check on the built image: which packages it watches, that it reports only upgrades of those and skips the libraries of modules no config loads, and that a failed `apt-get update` fails it. A stub stands in for apt-get.
 - `GEOIP_EXTRA_EDITIONS` downloads more MaxMind editions next to GeoLite2-Country, for example `GEOIP_EXTRA_EDITIONS=GeoLite2-ASN` for a log analyzer on the shared GeoIP volume. Each edition lands in `$GEOIP_DIR/<id>.mmdb` at startup and on every scheduled update. A failed extra edition logs a warning and keeps its previous file, it never stops the container. Unset, the image behaves as before. Every database now replaces the old file with an atomic rename inside `GEOIP_DIR`.
 - Line coverage of the scripts. The Dockerfile target `coverage` records a bash trace per script run, `tests/coverage.sh` runs the three suites against it and converts the traces with kcov. The new `sonar` CI job sends the report to SonarCloud for mainline. `make coverage` runs it locally. The published image does not change.
 - Tests for the paths the suites did not reach: a new `tests/geoip/test-geoip.sh` suite for the GeoIP updater (install from an archive, cron wrapper, HTTP error, truncated archive, archive without the database, missing key, download on a cold start), and in the other suites a failed UptimeRobot download, a too short response, a failing `nginx -t`, a failed initial fetch, a failed rotation and the error_log timestamp of the log filter. `tests/fake-bin/curl` stands in for curl, so no test reaches MaxMind or UptimeRobot for these paths. Script coverage rises from 82.3% to 100%. The entrypoint runs its two background jobs as functions instead of subshells, and `update-uptimerobot.sh` renders the geo block with one `sed` instead of a read loop, so every line shows in the trace. The output stays byte for byte the same.
@@ -18,6 +20,7 @@ Image tags follow `vNGINX_VERSION-REVISION`. `REVISION` increments on image-leve
 - Weekly `Rebuild` workflow. It releases the next revision when the upstream `nginx:<version>-trixie` image was rebuilt under the same tag, or when Trivy finds fixable CRITICAL or HIGH vulnerabilities in the published image. New labels `org.opencontainers.image.base.{name,digest}` record the base image.
 
 ### Changed
+- The rebuild check runs every night instead of every Monday. The build runs `apt-get full-upgrade`, the same plan as the check, so it also takes updates that need a new dependency.
 - The weekly rebuild releases for vulnerabilities in Debian packages only, which a rebuild
   upgrades. A binary copied or downloaded in changes only with a new pinned version, which
   Renovate brings as an input change. Before, its findings released an unchanged image on every
