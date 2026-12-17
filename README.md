@@ -294,7 +294,8 @@ the **Release** workflow (`workflow_dispatch`) and choose the branch. It builds 
 the image on amd64 and arm64, each on its own job, pushes exactly the tested images, and joins
 them into one multi-arch image under `<nginx>-<n>`. It signs that image, then moves the other
 tags of the branch to it. `<n>` counts the
-builds for one nginx version. The GitHub release of a mainline build is marked as latest.
+builds for one nginx version. The GitHub release of a mainline build is marked as latest. A release publishes only
+the head of `main`. A run for an older commit ends without a release, with a warning.
 
 The release notes are written for people, not copied from the git log. They start with the
 rebuild reason or the nginx update, then the `CHANGELOG.md` entries added since the previous

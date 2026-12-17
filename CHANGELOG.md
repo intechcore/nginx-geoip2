@@ -58,6 +58,9 @@ Image tags follow `vNGINX_VERSION-REVISION`. `REVISION` increments on image-leve
   keeps one Unreleased section; the entries released by hand moved below.
 
 ### Fixed
+- A release only publishes the head of `main`. A queued rebuild of an older commit no longer moves the tags of its branch back. A manual release from another git branch no longer moves them either.
+- Only the CI run for the head of `main` updates the Trivy tracking issues. A duplicate issue is closed.
+- `runtime-package-updates.sh` fails when `ldd` cannot read a binary. A file that belongs to no package is reported. Before, both gaps were silent.
 - A release moves `<nginx>`, the branch tag and `latest` only after it signed the image. Before, a failed signing left them on an image without provenance and without a GitHub release.
 - `docker stop` no longer kills nginx with exit code 137 while a request is open. The stop signal was `SIGQUIT`, the graceful shutdown, which waits for every open request, a websocket or a long download included. Docker sent `SIGKILL` after its grace time. The stop signal is now `SIGTERM`, the fast shutdown: nginx closes open requests and exits at once. A reload still drains open requests without a time limit.
 - The release notes compare a release with the last release of its nginx branch before it: the
