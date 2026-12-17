@@ -58,6 +58,7 @@ Image tags follow `vNGINX_VERSION-REVISION`. `REVISION` increments on image-leve
   keeps one Unreleased section; the entries released by hand moved below.
 
 ### Fixed
+- A release checks the head of `main` again after the build and publishes nothing when it moved. It creates the GitHub release before it moves `latest`, so a refused tag leaves `latest` where it was.
 - A release only publishes the head of `main`. A queued rebuild of an older commit no longer moves the tags of its branch back. A manual release from another git branch no longer moves them either.
 - Only the CI run for the head of `main` updates the Trivy tracking issues. A duplicate issue is closed.
 - `runtime-package-updates.sh` fails when `ldd` cannot read a binary. A file that belongs to no package is reported. Before, both gaps were silent.
