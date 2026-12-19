@@ -5,7 +5,7 @@
 # https://github.com/intechcore/ngx_http_geoip2_module and loads only into that
 # version, so its tag must start with the nginx version of the image.
 # renovate: branch=mainline nginx
-ARG NGINX_IMAGE=nginx:1.31.11-trixie@sha256:cacb487b866d9ff19a3c0080eff3cd5279eb9fdf7cb87a8d7b2a48670c558d05
+ARG NGINX_IMAGE=nginx:1.31.11-trixie@sha256:0a5607714d7a6d59ae5bd5fed951d93c0c2f5ceb22f33a3881b45f9583185d02
 # renovate: branch=mainline module
 ARG GEOIP2_MODULE=ghcr.io/intechcore/ngx_http_geoip2_module:1.31.11-1@sha256:e3941dceaff7910a93021fca131cd60dd70632d3ea275fab40c78526fc970bd1
 
